@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>AGATA Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100">
+
+<script>
+const AUTH_KEY='agata_login';
+const DATA_KEY='agata_orders';
+const SET_KEY='agata_settings';
+if(!localStorage.getItem(DATA_KEY))localStorage.setItem(DATA_KEY,'[]');
+if(!localStorage.getItem(SET_KEY)){
+  localStorage.setItem(SET_KEY,JSON.stringify({
+    bank:'BCA',
+    owner:'Agata',
+    rekening:'1234567890'
+  }));
+}
+</script>
+
+<!-- LOGIN -->
+<div id="loginPage" class="min-h-screen flex items-center justify-center">
+<div class="bg-white p-8 rounded-2xl shadow w-80">
+<h1 class="text-2xl font-black text-center mb-6">AGATA</h1>
+<input id="user" class="w-full p-3 border rounded mb-3" placeholder="Username">
+<input id="pass" type="password" class="w-full p-3 border rounded mb-4" placeholder="Password">
+<button onclick="login()" class="w-full bg-rose-500 text-white py-2 rounded font-bold">LOGIN</button>
+</div>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+<nav class="bg-white shadow px-6 py-4 flex justify-between">
+<b>Dashboard AGATA</b>
+<div class="space-x-3">
+<button onclick="openSetting()" class="text-blue-500">⚙ Rekening</button>
+<button onclick="logout()" class="text-rose-500">Logout</button>
+</div>
+</nav>
+
+<!-- FORM -->
+<div class="bg-white m-6 p-6 rounded-xl shadow">
+<h2 class="font-bold mb-3">Tambah / Edit Pesanan</h2>
+<input type="hidden" id="editIndex">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+<input id="admin" placeholder="Admin" class="border p-2 rounded">
+<input id="customer" placeholder="Customer" class="border p-2 rounded">
+<input id="phone" placeholder="No HP" class="border p-2 rounded">
+<input id="dress" placeholder="Nama Gaun" class="border p-2 rounded">
+<input id="code" placeholder="Kode Gaun" class="border p-2 rounded">
+<input id="price" type="number" placeholder="Harga" class="border p-2 rounded">
+<input id="dp" type="number" placeholder="DP" class="border p-2 rounded">
+<input id="handover" type="date" class="border p-2 rounded">
+<input id="returnDate" type="date" class="border p-2 rounded">
+</div>
+<button onclick="saveOrder()" class="mt-4 bg-emerald-500 text-white px-4 py-2 rounded">Simpan</button>
+</div>
+
+<!-- SEARCH -->
+<div class="px-6">
+<input id="search" onkeyup="render()" class="w-full p-3 border rounded" placeholder="Cari nama customer...">
+</div>
+
+<!-- CONTENT -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6 p-6">
+
+<!-- TABLE -->
+<div class="md:col-span-2">
+<table class="w-full bg-white rounded-xl shadow">
+<thead class="bg-slate-200">
+<tr>
+<th class="p-2">Customer</th><th>Gaun</th><th>Total</th><th>Status</th><th>Aksi</th>
+</tr>
+</thead>
+<tbody id="orderList"></tbody>
+</table>
+</div>
+
+<!-- INVOICE -->
+<div class="bg-white rounded-2xl shadow p-6" id="invoiceBox">
+<div id="invoiceContent" class="text-sm text-center text-slate-600">
+<img src="logo.png" class="mx-auto h-16 mb-2">
+<p>Klik nama customer</p>
+</div>
+
+<div class="mt-4 space-y-2">
+<button onclick="printInvoice()" class="w-full bg-rose-500 text-white py-2 rounded">PRINT / PDF</button>
+<button onclick="shareWA()" class="w-full bg-green-500 text-white py-2 rounded">SHARE WHATSAPP</button>
+</div>
+</div>
+</div>
+</div>
+
+<!-- MODAL SETTING -->
+<div id="settingBox" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center">
+<div class="bg-white p-6 rounded-xl w-80">
+<h3 class="font-bold mb-3">Rekening</h3>
+<input id="bank" class="border p-2 w-full mb-2" placeholder="Nama Bank">
+<input id="owner" class="border p-2 w-full mb-2" placeholder="Nama Pemilik">
+<input id="rekening" class="border p-2 w-full mb-4" placeholder="No Rekening">
+<button onclick="saveSetting()" class="bg-emerald-500 text-white w-full py-2 rounded">Simpan</button>
+</div>
+</div>
+
+<script>
+let currentInvoice=null;
+
+function login(){
+ if(user.value==='agata' && pass.value==='agata123'){
+  localStorage.setItem(AUTH_KEY,'1'); init();
+ } else alert('Login salah');
+}
+function logout(){localStorage.removeItem(AUTH_KEY);location.reload();}
+function init(){loginPage.style.display='none';app.classList.remove('hidden');render();}
+
+function saveOrder(){
+ const d=JSON.parse(localStorage.getItem(DATA_KEY));
+ const o={
+  admin:admin.value,customer:customer.value,phone:phone.value,
+  dress:dress.value,code:code.value,price:+price.value,
+  dp:+(dp.value||0),handover:handover.value,returnDate:returnDate.value
+ };
+ o.status=o.dp>=o.price?'Lunas':'DP';
+ if(editIndex.value!==''){d[editIndex.value]=o;editIndex.value='';}
+ else d.push(o);
+ localStorage.setItem(DATA_KEY,JSON.stringify(d));
+ document.querySelectorAll('input').forEach(i=>i.value='');render();
+}
+
+function render(){
+ const q=search.value.toLowerCase();
+ const d=JSON.parse(localStorage.getItem(DATA_KEY));
+ orderList.innerHTML=d.map((o,i)=>{
+  if(!o.customer.toLowerCase().includes(q))return'';
+  return `<tr class="border-t">
+<td class="p-2 underline cursor-pointer" onclick='showInvoice(${JSON.stringify(o)})'>${o.customer}</td>
+<td>${o.dress}</td>
+<td>Rp ${o.price.toLocaleString('id-ID')}</td>
+<td>${o.status}</td>
+<td>
+<button onclick="editOrder(${i})" class="text-blue-500">Edit</button>
+${o.status==='DP'?`<button onclick="markLunas(${i})" class="text-emerald-600 ml-2">Lunas</button>`:''}
+</td>
+</tr>`;
+ }).join('');
+}
+
+function showInvoice(o){
+ currentInvoice=o;
+ const s=JSON.parse(localStorage.getItem(SET_KEY));
+ const invNo='INV-'+Date.now();
+ invoiceContent.innerHTML=`
+<img src="logo.png" class="mx-auto h-16 mb-2">
+<b>Invoice ${invNo}</b>
+<p>${o.customer} • ${o.phone}</p>
+<hr class="my-2">
+<p>${o.dress} (${o.code})</p>
+<p>Total: Rp ${o.price.toLocaleString('id-ID')}</p>
+<p>DP: Rp ${o.dp.toLocaleString('id-ID')}</p>
+<p class="font-bold">Sisa: Rp ${(o.price-o.dp).toLocaleString('id-ID')}</p>
+<hr class="my-2">
+<p>${s.bank} • ${s.owner}</p>
+<p>${s.rekening}</p>
+`;
+}
+
+function printInvoice(){
+ const w=window.open('','','width=800');
+ w.document.write(`<body style="font-family:Arial;padding:40px">${invoiceBox.innerHTML}</body>`);
+ w.print();
+}
+
+function shareWA(){
+ if(!currentInvoice)return;
+ const msg=`Invoice AGATA\n${currentInvoice.customer}\nTotal: Rp ${currentInvoice.price}`;
+ window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`);
+}
+
+function openSetting(){
+ const s=JSON.parse(localStorage.getItem(SET_KEY));
+ bank.value=s.bank; owner.value=s.owner; rekening.value=s.rekening;
+ settingBox.classList.remove('hidden');
+}
+function saveSetting(){
+ localStorage.setItem(SET_KEY,JSON.stringify({
+  bank:bank.value,owner:owner.value,rekening:rekening.value
+ }));
+ settingBox.classList.add('hidden');
+}
+
+function editOrder(i){
+ const o=JSON.parse(localStorage.getItem(DATA_KEY))[i];
+ editIndex.value=i;
+ admin.value=o.admin;customer.value=o.customer;phone.value=o.phone;
+ dress.value=o.dress;code.value=o.code;price.value=o.price;dp.value=o.dp;
+ handover.value=o.handover;returnDate.value=o.returnDate;
+}
+function markLunas(i){
+ const d=JSON.parse(localStorage.getItem(DATA_KEY));
+ d[i].dp=d[i].price;d[i].status='Lunas';
+ localStorage.setItem(DATA_KEY,JSON.stringify(d));render();
+}
+
+if(localStorage.getItem(AUTH_KEY))init();
+</script>
+</body>
+</html>
